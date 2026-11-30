@@ -1,0 +1,19 @@
+{
+  "name": "report-processor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/handler.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/index.mjs --external:@aws-sdk/* --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-s3": "3.1181.0",
+    "@aws-sdk/client-secrets-manager": "3.1181.0",
+    "@types/node": "22.10.5",
+    "esbuild": "0.28.2",
+    "typescript": "5.7.3",
+    "vitest": "2.1.8"
+  }
+}

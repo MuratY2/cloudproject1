@@ -1,0 +1,116 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: 1.16.7
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+  AWS_REGION: eu-central-1
+  GCP_REGION: europe-west1
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  deploy:
+    name: Apply infrastructure and deploy
+    needs: checks
+    runs-on: ubuntu-latest
+    env:
+      AWS_STATE_BUCKET: baas-auditor-tfstate-${{ vars.AWS_ACCOUNT_ID }}
+      GCP_STATE_BUCKET: ${{ vars.GCP_PROJECT_ID }}-tfstate
+      IMAGE: europe-west1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/baas-auditor/scan-api:${{ github.sha }}
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.ENTRA_DEPLOYER_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            functions/report-processor/package-lock.json
+
+      - name: Build report function (packaged by Terraform)
+        run: |
+          (cd backend && npm ci)
+          (cd functions/report-processor && npm ci && npm run build)
+
+      - name: Install Terraform
+        run: |
+          curl -sSfL -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+          sudo unzip -oq /tmp/terraform.zip terraform -d /usr/local/bin
+
+      - name: AWS credentials (deploy role, OIDC)
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/baas-auditor-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Google Cloud credentials (deploy account, OIDC)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github-oidc
+          service_account: github-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+
+      - name: Apply AWS (front end, reports bucket, function, cross-cloud role)
+        working-directory: infra/aws
+        run: |
+          terraform init -backend-config="bucket=${AWS_STATE_BUCKET}"
+          terraform apply -auto-approve -lock-timeout=5m \
+            -var "gcp_state_bucket=${GCP_STATE_BUCKET}" \
+            -var "ga_measurement_id=${{ vars.GA_MEASUREMENT_ID }}"
+
+      - name: Apply Entra ID (app registration)
+        working-directory: infra/entra
+        run: |
+          terraform init -backend-config="bucket=${AWS_STATE_BUCKET}"
+          terraform apply -auto-approve -lock-timeout=5m -var "aws_state_bucket=${AWS_STATE_BUCKET}"
+
+      - name: Build and push API image
+        run: |
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+          docker build --tag "${IMAGE}" backend
+          docker push "${IMAGE}"
+
+      - name: Apply Google Cloud (Firestore, Cloud Run)
+        working-directory: infra/gcp
+        run: |
+          terraform init -backend-config="bucket=${GCP_STATE_BUCKET}"
+          terraform apply -auto-approve -lock-timeout=5m \
+            -var "project_id=${{ vars.GCP_PROJECT_ID }}" \
+            -var "aws_state_bucket=${AWS_STATE_BUCKET}" \
+            -var "image=${IMAGE}"
+
+      - name: Build and publish front end
+        run: |
+          API_URL=$(terraform -chdir=infra/gcp output -raw api_url)
+          TENANT_ID=$(terraform -chdir=infra/entra output -raw tenant_id)
+          CLIENT_ID=$(terraform -chdir=infra/entra output -raw client_id)
+          BUCKET=$(terraform -chdir=infra/aws output -raw frontend_bucket)
+          DISTRIBUTION=$(terraform -chdir=infra/aws output -raw cloudfront_distribution_id)
+          (cd frontend && npm ci && npm run build)
+          node -e '
+            const [apiBase, tenantId, clientId, gaMeasurementId] = process.argv.slice(1);
+            const config = { apiBase, auth: { mode: "entra", tenantId, clientId }, gaMeasurementId };
+            require("fs").writeFileSync("frontend/dist/config.js", "window.APP_CONFIG = " + JSON.stringify(config) + ";\n");
+          ' "$API_URL" "$TENANT_ID" "$CLIENT_ID" "${{ vars.GA_MEASUREMENT_ID }}"
+          aws s3 sync frontend/dist "s3://${BUCKET}" --delete --cache-control "no-cache"
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*" > /dev/null
+          echo "Front end: $(terraform -chdir=infra/aws output -raw frontend_url)" >> "$GITHUB_STEP_SUMMARY"
+          echo "API: ${API_URL}" >> "$GITHUB_STEP_SUMMARY"

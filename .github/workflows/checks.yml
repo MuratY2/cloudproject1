@@ -1,0 +1,58 @@
+name: Checks
+
+# Reused by the pull-request and deploy workflows.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            functions/report-processor/package-lock.json
+
+      - name: Backend - install, typecheck, test
+        working-directory: backend
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Front end - install, typecheck, test, build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run design:check
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Report function - install, typecheck, test, build
+        working-directory: functions/report-processor
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Container image builds
+        run: docker build --tag scan-api:check backend
+
+      - name: Terraform formatting
+        run: |
+          curl -sSfL -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+          sudo unzip -oq /tmp/terraform.zip terraform -d /usr/local/bin
+          terraform fmt -check -recursive infra
+        env:
+          TF_VERSION: 1.16.7

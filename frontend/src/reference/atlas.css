@@ -1,0 +1,414 @@
+/* ===========================================================================
+   Atlas — the design reference system built out of this repo's clone studies.
+
+   THE CHROME IS DELIBERATELY COLOURLESS. This page's job is to show other
+   people's design decisions, so it must not contribute any of its own: a cream
+   field would tint every white card sitting on it, a dark one would swallow the
+   dark specimens, and an accent colour would compete with every palette in the
+   library. Pure black and white plus one grey scale, exactly the system
+   aircenter.space uses and that tercih-rota already reuses here, with its
+   theme-token layer, its easing pair and Onest. The only colour on screen at
+   any moment belongs to the specimens.
+   =========================================================================== */
+
+:root{
+  --c-black:#000; --c-white:#fff;
+  --c-grey:#8D8D8D; --c-dark-grey:#606060; --c-superlight:#F2F2F2;
+  --t-background:var(--c-white);
+  --t-heading:var(--c-black);
+  --t-text:#1A1A1A;
+  --t-secondary:var(--c-dark-grey);
+  --t-small:var(--c-grey);
+  --t-line:rgba(0,0,0,.12);
+  --t-line-soft:rgba(0,0,0,.07);
+  --t-hair:rgba(0,0,0,.05);
+  --e-inout:cubic-bezier(.76,0,.24,1);
+  --e-out:cubic-bezier(.25,1,.5,1);
+  --e-air:cubic-bezier(.7,0,.3,1);
+  --rail:272px;
+  --sans:"Onest",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --card:300px; --cardh:246px;
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:var(--sans);
+  background:var(--t-background); color:var(--t-text);
+  font-size:14px; line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,kbd{font:inherit}
+::selection{background:var(--c-black);color:var(--c-white)}
+
+/* thin scrollbars, aircenter's own treatment */
+*::-webkit-scrollbar{width:9px;height:9px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);border-radius:9px;border:3px solid var(--c-white)}
+*::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.32)}
+
+.app{display:grid;grid-template-columns:var(--rail) 1fr;height:100%}
+
+/* ---------------------------------------------------------------- rail --- */
+.rail{
+  border-right:1px solid var(--t-line);
+  display:flex;flex-direction:column;min-height:0;
+  background:var(--c-white);
+}
+.brand{
+  display:grid;grid-template-columns:22px 1fr;grid-template-rows:auto auto;
+  gap:1px 10px;align-items:center;
+  padding:22px 20px 18px;border-bottom:1px solid var(--t-line);
+}
+.brand .mark{
+  grid-row:1/3;width:22px;height:22px;border:1.5px solid var(--c-black);border-radius:50%;
+  position:relative;
+}
+.brand .mark::after{
+  content:"";position:absolute;inset:4.5px;border-radius:50%;background:var(--c-black);
+  transform:scale(.55);transition:transform .5s var(--e-air);
+}
+.brand:hover .mark::after{transform:scale(1)}
+.brand .bt{font-size:17px;font-weight:600;letter-spacing:-.02em;color:var(--t-heading);line-height:1.1}
+.brand .bk{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--t-small);line-height:1.1}
+
+.search{position:relative;padding:14px 16px;border-bottom:1px solid var(--t-line)}
+.search svg{
+  position:absolute;left:27px;top:50%;transform:translateY(-50%);width:14px;height:14px;
+  fill:none;stroke:var(--t-small);stroke-width:1.4;stroke-linecap:round;pointer-events:none;
+}
+.search input{
+  width:100%;height:34px;padding:0 34px 0 30px;border:1px solid var(--t-line);border-radius:6px;
+  background:var(--c-white);font-size:13px;outline:none;transition:border-color .2s var(--e-out);
+}
+.search input:focus{border-color:var(--c-black)}
+.search input::-webkit-search-cancel-button{-webkit-appearance:none}
+.search kbd{
+  position:absolute;right:26px;top:50%;transform:translateY(-50%);
+  font-family:var(--mono);font-size:10px;color:var(--t-small);
+  border:1px solid var(--t-line);border-radius:4px;padding:1px 5px;pointer-events:none;
+}
+.search input:focus + kbd{opacity:0}
+
+.facets{flex:1;min-height:0;overflow-y:auto;padding:4px 0 20px}
+.facet{padding:14px 16px 4px}
+.facet + .facet{border-top:1px solid var(--t-hair)}
+.facet h3{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--t-small);font-weight:400;margin:0 4px 8px;
+}
+.opt{
+  display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;
+  padding:5px 8px;border-radius:5px;line-height:1.35;
+  transition:background-color .16s var(--e-out);
+}
+.opt:hover{background:var(--c-superlight)}
+.opt.on{background:var(--c-black);color:var(--c-white)}
+.opt .lb{flex:1;font-size:13px}
+.opt .df{font-size:11px;color:var(--t-small);display:block;margin-top:1px}
+.opt.on .df{color:rgba(255,255,255,.6)}
+.opt .ct{font-family:var(--mono);font-size:10.5px;color:var(--t-small);font-variant-numeric:tabular-nums}
+.opt.on .ct{color:rgba(255,255,255,.75)}
+
+.railfoot{padding:14px 20px 18px;border-top:1px solid var(--t-line)}
+.railfoot p{font-family:var(--mono);font-size:10.5px;color:var(--t-secondary);letter-spacing:.01em}
+.railfoot .tiny{font-family:var(--sans);font-size:11px;color:var(--t-small);line-height:1.45;margin-top:7px}
+
+/* ---------------------------------------------------------------- main --- */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{
+  height:53px;flex:none;display:flex;align-items:center;gap:16px;
+  padding:0 22px;border-bottom:1px solid var(--t-line);
+}
+.crumbs{flex:1;min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.crumbs .n{font-family:var(--mono);font-size:11px;color:var(--t-small);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;height:25px;padding:0 6px 0 10px;
+  border:1px solid var(--t-line);border-radius:13px;font-size:12px;white-space:nowrap;
+}
+.chip b{font-weight:500}
+.chip button{width:15px;height:15px;border-radius:50%;display:grid;place-items:center;color:var(--t-small)}
+.chip button:hover{background:var(--c-superlight);color:var(--c-black)}
+.chip button svg{width:8px;height:8px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.barright{display:flex;gap:10px;flex:none}
+.seg{display:flex;border:1px solid var(--t-line);border-radius:6px;overflow:hidden}
+.seg button{
+  padding:0 10px;height:27px;font-size:11.5px;color:var(--t-secondary);
+  transition:background-color .16s var(--e-out),color .16s var(--e-out);
+}
+.seg button + button{border-left:1px solid var(--t-line)}
+.seg button:hover{background:var(--c-superlight)}
+.seg button.on{background:var(--c-black);color:var(--c-white)}
+
+.grid{
+  flex:1;min-height:0;overflow-y:auto;padding:22px;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card),1fr));
+  /* Rows are stated, not inferred. Left to `auto` they came out 34.5625px each
+     - sixteen rows and fifteen gaps summing to exactly the scroller's height,
+     i.e. distributed to fill it, which `align-content:start` did not prevent.
+     A gallery wants uniform cards regardless, so the height is declared. */
+  grid-auto-rows:var(--cardh);
+  gap:20px;align-content:start;
+}
+.empty{padding:60px 22px;color:var(--t-small)}
+.empty button{text-decoration:underline}
+
+.card{
+  border:1px solid var(--t-line);border-radius:9px;overflow:hidden;background:var(--c-white);
+  display:flex;flex-direction:column;cursor:pointer;
+  transition:border-color .2s var(--e-out),box-shadow .2s var(--e-out);
+}
+.card:hover{border-color:rgba(0,0,0,.32);box-shadow:0 1px 0 rgba(0,0,0,.04),0 8px 24px -14px rgba(0,0,0,.3)}
+.card .stage{
+  /* flex:none is load-bearing. The only child is the absolutely-positioned
+     iframe, so this box's min-content height is 0, and a flex item with
+     min-height:auto and flex-shrink:1 will happily collapse a declared 186px
+     to the 1px of its own border. */
+  position:relative;flex:1;min-height:0;overflow:hidden;
+  border-bottom:1px solid var(--t-line-soft);
+  background-image:
+    linear-gradient(45deg,var(--c-superlight) 25%,transparent 25%,transparent 75%,var(--c-superlight) 75%),
+    linear-gradient(45deg,var(--c-superlight) 25%,transparent 25%,transparent 75%,var(--c-superlight) 75%);
+  background-size:16px 16px;background-position:0 0,8px 8px;
+}
+
+/* pointer-events:none is load-bearing, not a tidy-up. placeFrame sizes this
+   frame to the specimen's WHOLE document scaled by k, so it is always larger
+   than the 359x188 stage it sits in - and a cross-document iframe does not
+   propagate mouse events to its embedder. With events on, the card's onclick
+   never fired for the 76% of the card the thumbnail covers: the card lit up
+   on :hover (the iframe element is in the parent DOM, so hover still applies)
+   and then did nothing, and only the 46px meta strip opened the sheet. */
+.card .stage iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:var(--c-white);pointer-events:none}
+.card .stage .ph{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-family:var(--mono);font-size:10px;color:var(--t-small);letter-spacing:.1em;
+}
+.card .meta{flex:none;padding:10px 12px 11px;display:flex;flex-direction:column;gap:3px}
+.card .nm{font-size:13px;font-weight:500;color:var(--t-heading);line-height:1.3}
+.card .sub{
+  font-family:var(--mono);font-size:10px;color:var(--t-small);
+  display:flex;gap:7px;align-items:center;flex-wrap:wrap;
+}
+.card .sub .st{color:var(--t-secondary)}
+.dotg{width:5px;height:5px;border-radius:50%;background:var(--c-black);flex:none}
+.dotg.no{background:none;border:1px solid var(--t-line)}
+.tierbadge{
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;
+  border:1px solid var(--t-line);border-radius:3px;padding:0 4px;color:var(--t-secondary);
+}
+
+/* --------------------------------------------------------------- sheet --- */
+.scrim{
+  position:fixed;inset:0;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;
+  transition:opacity .32s var(--e-air);z-index:40;
+}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;top:0;right:0;bottom:0;width:min(980px,72vw);z-index:50;
+  background:var(--c-white);border-left:1px solid var(--t-line);
+  display:flex;flex-direction:column;
+  transform:translateX(101%);transition:transform .42s var(--e-air),width .38s var(--e-air);
+  box-shadow:-24px 0 60px -30px rgba(0,0,0,.4);
+}
+.sheet.wide{width:min(1560px,94vw)}
+.sheet.on{transform:none}
+.sheethead{
+  display:flex;align-items:flex-start;gap:16px;padding:20px 22px 14px;
+  border-bottom:1px solid var(--t-line-soft);flex:none;
+}
+.sheethead h2{font-size:19px;font-weight:600;letter-spacing:-.02em;line-height:1.25}
+.sheethead .mono{font-family:var(--mono);font-size:11px;color:var(--t-small);margin-top:4px}
+.icon{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;flex:none;color:var(--t-secondary)}
+.icon:hover{background:var(--c-superlight);color:var(--c-black)}
+.icon svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.tabs{display:flex;gap:2px;padding:0 16px;border-bottom:1px solid var(--t-line);flex:none}
+.tabs button{
+  padding:9px 11px 10px;font-size:12.5px;color:var(--t-small);
+  border-bottom:2px solid transparent;margin-bottom:-1px;
+  transition:color .16s var(--e-out),border-color .16s var(--e-out);
+}
+.tabs button:hover{color:var(--t-text)}
+.tabs button.on{color:var(--c-black);border-bottom-color:var(--c-black)}
+.sheetbody{flex:1;min-height:0;overflow-y:auto}
+/* only the preview claims the height; the reading tabs scroll normally */
+.sheetbody.pvmode{overflow:hidden;display:flex;flex-direction:column}
+
+/* ------------------------------------------------------------- preview --- */
+/* The preview OWNS the space the sheet has left. `.pv` is a flex column and
+   `.pvstage` is the only part that grows, so the component is always centred
+   in a region rather than sitting at the top of one with 500px of white under
+   it. Nothing here scrolls: the frame is scaled to fit and aimed by app.js. */
+.pv{padding:14px 18px 18px;display:flex;flex-direction:column;flex:1;min-height:0;gap:12px}
+.pvstage{
+  flex:1;min-height:220px;position:relative;overflow:hidden;
+  border:1px solid var(--t-line);border-radius:10px;
+  background-image:
+    linear-gradient(45deg,var(--c-superlight) 25%,transparent 25%,transparent 75%,var(--c-superlight) 75%),
+    linear-gradient(45deg,var(--c-superlight) 25%,transparent 25%,transparent 75%,var(--c-superlight) 75%);
+  background-size:16px 16px;background-position:0 0,8px 8px;
+  contain:paint;
+}
+.pvstage.pannable{cursor:grab}
+.pvstage.grabbing{cursor:grabbing}
+/* Same swallow as the card, with a different victim: the wheel-zoom and the
+   pointer-drag are bound to .pvstage, the frame covers 100% of it, so both
+   gestures landed in the specimen's document and the stage counted zero
+   events. Combined with a stale zoom that made it unrecoverable - a specimen
+   stuck at 400% could not be dragged back, only reset with Fit.
+   `.interactive` is the deliberate way back in: it hands events to the
+   specimen so its own :hover/:active can be tried, and app.js disables pan
+   while it is on so the two cannot fight. */
+.pvstage iframe{
+  position:absolute;left:0;top:0;display:block;border:0;background:var(--c-white);
+  opacity:0;transition:opacity .22s var(--e-out);pointer-events:none;
+}
+.pvstage.interactive iframe{pointer-events:auto}
+.pvstage.lit iframe{opacity:1}
+.pvhint{
+  position:absolute;left:0;right:0;bottom:0;padding:5px 9px;pointer-events:none;
+  font-family:var(--mono);font-size:10px;letter-spacing:.02em;color:var(--t-small);
+  background:linear-gradient(to top,rgba(255,255,255,.94),rgba(255,255,255,0));
+  text-align:right;
+}
+.pvfoot{flex:none}
+
+/* ------------------------------------------------- rail drawer chrome --- */
+/* Hidden above 1080, where the rail is a real column. */
+.railtoggle{
+  display:none;flex:none;width:30px;height:30px;border-radius:7px;
+  border:1px solid var(--t-line);place-items:center;color:var(--t-secondary);
+  transition:background-color .16s var(--e-out),color .16s var(--e-out);
+}
+.railtoggle:hover{background:var(--c-superlight);color:var(--c-black)}
+.railtoggle svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.railscrim{
+  position:fixed;inset:0;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;
+  transition:opacity .3s var(--e-air);z-index:55;
+}
+.pvfoot .note{margin:0 0 8px}
+.pvbar{display:flex;align-items:center;gap:7px;flex:none}
+.pvbar .sp{flex:1}
+.btn.ico{width:29px;padding:0;justify-content:center;font-size:15px;line-height:1}
+.btn.zval{min-width:56px;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--t-secondary)}
+.btn{
+  border:1px solid var(--t-line);border-radius:6px;padding:0 11px;height:29px;font-size:12px;
+  display:inline-flex;align-items:center;gap:6px;
+  transition:border-color .16s var(--e-out),background-color .16s var(--e-out);
+}
+.btn:hover{background:var(--c-superlight);border-color:rgba(0,0,0,.3)}
+.btn.dark{background:var(--c-black);color:var(--c-white);border-color:var(--c-black)}
+.btn.dark:hover{background:#333}
+
+.note{font-size:13.5px;line-height:1.62;color:var(--t-text);margin-top:16px;max-width:62ch}
+.kv{
+  display:grid;grid-template-columns:auto 1fr;gap:5px 16px;margin-top:16px;
+  font-family:var(--mono);font-size:11.5px;
+}
+.kv dt{color:var(--t-small);white-space:nowrap}
+.kv dd{color:var(--t-text);word-break:break-word}
+.tagrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.tag{
+  font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--t-secondary);
+  border:1px solid var(--t-line);border-radius:4px;padding:2px 6px;
+}
+.tag:hover{border-color:var(--c-black);color:var(--c-black);cursor:pointer}
+
+pre.code{
+  margin:0;padding:16px 18px;overflow:auto;max-height:70vh;
+  font-family:var(--mono);font-size:11.5px;line-height:1.62;
+  background:var(--c-white);color:var(--t-text);tab-size:2;
+}
+pre.code .c{color:var(--c-grey)}                 /* comment  */
+pre.code .t{color:var(--c-black);font-weight:500}/* tag / selector */
+pre.code .a{color:var(--t-secondary)}            /* attribute / property */
+pre.code .s{color:#1A1A1A;background:var(--c-superlight);border-radius:2px}
+pre.code .n{color:var(--t-secondary);font-weight:500}
+.codehead{
+  display:flex;align-items:center;gap:10px;padding:11px 18px;border-bottom:1px solid var(--t-line-soft);
+  font-family:var(--mono);font-size:10.5px;color:var(--t-small);position:sticky;top:0;background:var(--c-white);z-index:1;
+}
+.codehead .sp{flex:1}
+
+.sec{padding:20px 22px;border-bottom:1px solid var(--t-hair)}
+.sec:last-child{border-bottom:0}
+.sec h4{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--t-small);font-weight:400;margin-bottom:10px;
+}
+.sec p{font-size:13.5px;line-height:1.62;max-width:64ch}
+.sec ol{margin:0;padding-left:0;list-style:none;counter-reset:st}
+.sec ol li{
+  counter-increment:st;position:relative;padding-left:30px;margin-bottom:10px;
+  font-size:13.5px;line-height:1.6;max-width:62ch;
+}
+.sec ol li::before{
+  content:counter(st,decimal-leading-zero);position:absolute;left:0;top:1px;
+  font-family:var(--mono);font-size:10px;color:var(--t-small);
+  border:1px solid var(--t-line);border-radius:4px;width:21px;height:19px;
+  display:grid;place-items:center;
+}
+.sec ul{margin:0;padding-left:16px;font-size:13px;line-height:1.6}
+.promptbox{
+  border:1px solid var(--t-line);border-radius:8px;padding:14px 16px;margin-top:10px;
+  font-family:var(--mono);font-size:11.5px;line-height:1.66;white-space:pre-wrap;
+  color:var(--t-text);background:#FCFCFC;max-height:52vh;overflow:auto;
+}
+.gaterow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.gpill{
+  font-family:var(--mono);font-size:10.5px;border:1px solid var(--t-line);border-radius:5px;
+  padding:4px 8px;color:var(--t-secondary);
+}
+.gpill b{color:var(--c-black);font-weight:500}
+
+/* ------------------------------------------------------------ narrow --- */
+/* The rail has always become a drawer here. What never existed was any way to
+   open it: nothing in app.js added `.rail.on`, there was no control in the
+   markup, so below 1080 the search box and every facet sat permanently at
+   translateX(-101%), off-viewport and unhittable, while `/` still focused an
+   input nobody could see. The toggle in the bar is what makes the state
+   reachable and .railscrim is what closes it. */
+@media (max-width:1080px){
+  .app{grid-template-columns:1fr}
+  .rail{
+    position:fixed;inset:0 auto 0 0;width:min(var(--rail),86vw);z-index:60;
+    transform:translateX(-101%);transition:transform .35s var(--e-air);
+    box-shadow:24px 0 60px -30px rgba(0,0,0,.4);
+  }
+  .rail.on{transform:none}
+  .railtoggle{display:grid}
+  .railscrim.on{opacity:1;pointer-events:auto}
+  /* `.sheet.wide` is (0,0,2,0) and a media query adds no specificity of its
+     own, so a bare `.sheet{width:100%}` LOSES to a Widen the user set at
+     desktop - pvState.wide is module-global and re-applied on every open, so
+     one click followed them onto a phone and left a dead 23px gutter down the
+     right of a 390px screen. Match the weight instead of hoping source order
+     saves it. */
+  .sheet,.sheet.wide{width:100%;border-left:0}
+}
+@media (max-width:720px){
+  :root{--card:240px;--cardh:212px}
+  .bar{height:auto;min-height:53px;padding:9px 14px;flex-wrap:wrap;gap:10px}
+  .crumbs{order:2;flex:1 0 100%}
+  .barright{order:1;flex:1;justify-content:flex-end}
+  .grid{padding:14px;gap:14px}
+  .sheethead{padding:16px 14px 12px}
+  /* scroll, don't wrap: wrapping breaks "How it's done" onto two lines and
+     costs a row of vertical space on the shortest screens. */
+  .tabs{padding:0 14px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+  .tabs button{flex:none;white-space:nowrap}
+  .tabs::-webkit-scrollbar{display:none}
+  .pv{padding:10px 12px 12px}
+  .pvstage{min-height:180px}
+}
+@media (max-width:480px){
+  :root{--card:170px;--cardh:190px}
+  .grid{grid-template-columns:1fr;padding:12px;gap:12px}
+  .sheethead h2{font-size:17px}
+  .pvbar{flex-wrap:wrap;gap:6px}
+  .pvbar .sp{flex:1 0 100%;height:0}
+}

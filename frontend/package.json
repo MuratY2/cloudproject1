@@ -1,0 +1,26 @@
+{
+  "name": "baas-auditor-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "design:generate": "node tools/design/generate.mjs",
+    "design:check": "node tools/design/generate.mjs --check",
+    "build": "tsx scripts/build.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@azure/msal-browser": "5.30.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.5",
+    "esbuild": "0.28.2",
+    "tsx": "4.19.2",
+    "typescript": "5.7.3",
+    "vitest": "2.1.8"
+  }
+}

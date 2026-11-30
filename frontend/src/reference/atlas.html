@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Atlas — design reference system</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27none%27 stroke=%27%23111%27 stroke-width=%272.5%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%275%27 fill=%27%23111%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <aside class="rail" id="rail">
+    <a class="brand" href="../index.html" title="back to the gallery">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="bt">Atlas</span>
+      <span class="bk">design reference system</span>
+    </a>
+
+    <div class="search">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg>
+      <input id="q" type="search" placeholder="Search components, tags, sites…" autocomplete="off" spellcheck="false">
+      <kbd>/</kbd>
+    </div>
+
+    <div class="facets" id="facets"></div>
+
+    <div class="railfoot">
+      <p id="gatesum">—</p>
+      <p class="tiny">Every specimen is extracted from a clone study and checked against the page it came from: same geometry, same computed style on every node, same pixels.</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="bar">
+      <!-- Only rendered below 1080, where .rail is a drawer. Without it the
+           rail is translated off-viewport with nothing able to bring it back. -->
+      <button class="railtoggle" id="railtoggle" aria-label="Filters and search" aria-expanded="false" aria-controls="rail">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+      </button>
+      <div class="crumbs" id="crumbs"></div>
+      <div class="barright">
+        <div class="seg" id="sizeseg" role="group" aria-label="card size">
+          <button data-size="s">S</button><button data-size="m" class="on">M</button><button data-size="l">L</button>
+        </div>
+        <div class="seg" id="sortseg" role="group" aria-label="order">
+          <button data-sort="page" class="on">page order</button><button data-sort="name">name</button><button data-sort="size">size</button>
+        </div>
+      </div>
+    </header>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>Nothing matches. <button id="clearall">Clear filters</button></div>
+  </main>
+
+  <section class="sheet" id="sheet" aria-hidden="true">
+    <div class="sheethead">
+      <div>
+        <h2 id="sh-name">—</h2>
+        <p id="sh-sub" class="mono"></p>
+      </div>
+      <button id="sh-close" class="icon" aria-label="Close">
+        <svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+    </div>
+    <nav class="tabs" id="sh-tabs">
+      <button data-tab="preview" class="on">Preview</button>
+      <button data-tab="code">Code</button>
+      <button data-tab="how">How it's done</button>
+      <button data-tab="prompt">Prompt</button>
+      <button data-tab="source">Provenance</button>
+    </nav>
+    <div class="sheetbody" id="sh-body"></div>
+  </section>
+  <div class="scrim" id="scrim"></div>
+  <div class="railscrim" id="railscrim"></div>
+</div>
+
+<script src="data/index.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -18,7 +18,14 @@ variable "billing_account_id" {
   type        = string
 }
 
-variable "monthly_budget_usd" {
-  type    = number
-  default = 5
+variable "budget_currency_code" {
+  description = "ISO 4217 currency of the linked Cloud Billing account."
+  type        = string
+  default     = "USD"
+}
+
+variable "monthly_budget_amount" {
+  description = "Monthly budget in whole units of the linked billing account's currency."
+  type        = number
+  default     = 5
 }

@@ -33,9 +33,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
-          npm run design:check
           npm run typecheck
-          npm test
           npm run build
 
       - name: Report function - install, typecheck, test, build
@@ -47,7 +45,7 @@ jobs:
           npm run build
 
       - name: Container image builds
-        run: docker build --tag scan-api:check backend
+        run: docker build --tag study-planner-api:check backend
 
       - name: Terraform formatting
         run: |

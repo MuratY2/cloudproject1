@@ -1,44 +1,27 @@
 {
-  "name": "baas-auditor",
+  "name": "study-planner-api",
   "version": "0.1.0",
   "private": true,
-  "description": "Evidence-based data exposure and API access auditor for infrastructure you own or are authorized to test.",
+  "description": "Microsoft Entra-authenticated API for the study planner.",
   "type": "module",
   "license": "MIT",
-  "bin": {
-    "baas-auditor": "bin/baas-auditor.mjs"
-  },
   "engines": {
     "node": ">=22.19.0"
   },
   "scripts": {
-    "design:generate": "node tools/design/generate.mjs",
-    "design:check": "node tools/design/generate.mjs --check",
     "build": "tsc -p tsconfig.json",
-    "dev": "tsx src/cli/main.ts",
-    "audit": "tsx src/cli/main.ts",
-    "ui": "tsx src/server/server.ts",
     "serve": "node dist/server/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && vitest run",
-    "test:watch": "vitest"
+    "test": "vitest run"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1181.0",
     "@aws-sdk/credential-providers": "3.1181.0",
-    "@aws-sdk/s3-request-presigner": "3.1181.0",
     "@google-cloud/firestore": "9.4.1",
-    "commander": "12.1.0",
-    "jose": "6.2.19",
-    "picocolors": "1.1.1",
-    "playwright": "1.64.1",
-    "undici": "8.12.2",
-    "ws": "8.21.0"
+    "jose": "6.2.19"
   },
   "devDependencies": {
     "@types/node": "22.10.5",
-    "@types/ws": "8.18.1",
-    "tsx": "4.19.2",
     "typescript": "5.7.3",
     "vitest": "2.1.8"
   }

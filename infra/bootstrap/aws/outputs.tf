@@ -14,6 +14,18 @@ output "github_deploy_role_arn" {
   value = aws_iam_role.github_deploy.arn
 }
 
+output "report_processor_role_arn" {
+  value = aws_iam_role.report_processor.arn
+}
+
+output "api_role_arn" {
+  value = aws_iam_role.api.arn
+}
+
+output "federation_audience" {
+  value = var.federation_audience
+}
+
 # Pasted into backend.tf after the first apply to move this stack's state into the bucket.
 output "backend_block" {
   value = <<-EOT

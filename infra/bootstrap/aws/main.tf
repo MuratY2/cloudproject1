@@ -50,32 +50,31 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
 }
 
 # ---------- GitHub Actions OIDC ----------
-resource "aws_iam_openid_connect_provider" "github" {
-  url            = "https://token.actions.githubusercontent.com"
-  client_id_list = ["sts.amazonaws.com"]
-}
-
 data "aws_iam_policy_document" "github_trust" {
-  for_each = {
-    # Pull requests may only plan; deploys are limited to the main branch.
-    plan   = ["repo:${var.github_repository}:pull_request", "repo:${var.github_repository}:ref:refs/heads/main"]
-    deploy = ["repo:${var.github_repository}:ref:refs/heads/main"]
-  }
+  # The Google bootstrap restricts service account impersonation to the
+  # corresponding GitHub subjects. AWS trusts the Google issuer directly.
+  for_each = var.github_service_account_ids
+
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
+      identifiers = ["accounts.google.com"]
     }
     condition {
       test     = "StringEquals"
-      variable = "token.actions.githubusercontent.com:aud"
-      values   = ["sts.amazonaws.com"]
+      variable = "accounts.google.com:aud"
+      values   = [each.value]
     }
     condition {
       test     = "StringEquals"
-      variable = "token.actions.githubusercontent.com:sub"
-      values   = each.value
+      variable = "accounts.google.com:sub"
+      values   = [each.value]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "accounts.google.com:oaud"
+      values   = ["baas-auditor-github-${each.key}"]
     }
   }
 }
@@ -86,42 +85,10 @@ resource "aws_iam_role" "github_plan" {
   max_session_duration = 3600
 }
 
-resource "aws_iam_role_policy_attachment" "plan_readonly" {
-  role       = aws_iam_role.github_plan.name
-  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
-}
-
-data "aws_iam_policy_document" "plan_state" {
-  statement {
-    sid       = "StateLockFiles"
-    actions   = ["s3:PutObject", "s3:DeleteObject"]
-    resources = ["${aws_s3_bucket.state.arn}/*.tflock"]
-  }
-  statement {
-    sid       = "NeverReadSecretValues"
-    effect    = "Deny"
-    actions   = ["secretsmanager:GetSecretValue"]
-    resources = ["*"]
-  }
-}
-
-resource "aws_iam_role_policy" "plan_state" {
-  name   = "state-locking"
-  role   = aws_iam_role.github_plan.id
-  policy = data.aws_iam_policy_document.plan_state.json
-}
-
 resource "aws_iam_role" "github_deploy" {
   name                 = "baas-auditor-github-deploy"
   assume_role_policy   = data.aws_iam_policy_document.github_trust["deploy"].json
   max_session_duration = 3600
-}
-
-# Terraform manages IAM roles, Lambda, S3, CloudFront and Secrets Manager, so the
-# deploy role needs broad rights. It can only be assumed from the main branch.
-resource "aws_iam_role_policy_attachment" "deploy_admin" {
-  role       = aws_iam_role.github_deploy.name
-  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
 
 # ---------- Cost guard ----------

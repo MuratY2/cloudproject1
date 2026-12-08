@@ -11,53 +11,9 @@ resource "aws_cloudwatch_log_group" "report_processor" {
   retention_in_days = 7
 }
 
-data "aws_iam_policy_document" "lambda_trust" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "Service"
-      identifiers = ["lambda.amazonaws.com"]
-    }
-  }
-}
-
-resource "aws_iam_role" "report_processor" {
-  name               = "baas-auditor-report-processor"
-  assume_role_policy = data.aws_iam_policy_document.lambda_trust.json
-}
-
-data "aws_iam_policy_document" "report_processor" {
-  statement {
-    sid       = "ReadReports"
-    actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.reports.arn}/reports/*"]
-  }
-  statement {
-    sid       = "WriteProcessedOutput"
-    actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.reports.arn}/processed/*"]
-  }
-  statement {
-    sid       = "ReadAnalyticsSecret"
-    actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_secretsmanager_secret.ga_api_secret.arn]
-  }
-  statement {
-    sid       = "Logs"
-    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = ["${aws_cloudwatch_log_group.report_processor.arn}:*"]
-  }
-}
-
-resource "aws_iam_role_policy" "report_processor" {
-  name   = "report-processor"
-  role   = aws_iam_role.report_processor.id
-  policy = data.aws_iam_policy_document.report_processor.json
-}
-
 resource "aws_lambda_function" "report_processor" {
   function_name    = "baas-auditor-report-processor"
-  role             = aws_iam_role.report_processor.arn
+  role             = data.terraform_remote_state.aws_bootstrap.outputs.report_processor_role_arn
   runtime          = "nodejs22.x"
   handler          = "index.handler"
   architectures    = ["arm64"]
@@ -78,7 +34,6 @@ resource "aws_lambda_function" "report_processor" {
     log_group  = aws_cloudwatch_log_group.report_processor.name
   }
 
-  depends_on = [aws_iam_role_policy.report_processor]
 }
 
 resource "aws_lambda_permission" "reports_bucket" {

@@ -19,11 +19,11 @@ output "region" {
 }
 
 output "api_role_arn" {
-  value = aws_iam_role.api.arn
+  value = data.terraform_remote_state.aws_bootstrap.outputs.api_role_arn
 }
 
 output "federation_audience" {
-  value = var.federation_audience
+  value = data.terraform_remote_state.aws_bootstrap.outputs.federation_audience
 }
 
 output "report_processor_function" {

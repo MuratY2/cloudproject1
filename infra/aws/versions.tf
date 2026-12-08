@@ -13,7 +13,7 @@ terraform {
   # bucket is passed with -backend-config (it contains the account ID).
   backend "s3" {
     key          = "app/aws.tfstate"
-    region       = "eu-central-1"
+    region       = "eu-north-1"
     use_lockfile = true
   }
 }

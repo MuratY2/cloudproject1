@@ -16,7 +16,7 @@ env:
   TF_VERSION: 1.16.7
   TF_IN_AUTOMATION: "1"
   TF_INPUT: "0"
-  AWS_REGION: eu-central-1
+  AWS_REGION: eu-north-1
   GCP_REGION: europe-west1
 
 jobs:
@@ -30,9 +30,6 @@ jobs:
     env:
       AWS_STATE_BUCKET: baas-auditor-tfstate-${{ vars.AWS_ACCOUNT_ID }}
       GCP_STATE_BUCKET: ${{ vars.GCP_PROJECT_ID }}-tfstate
-      ARM_USE_OIDC: "true"
-      ARM_CLIENT_ID: ${{ vars.ENTRA_DEPLOYER_CLIENT_ID }}
-      ARM_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -45,7 +42,6 @@ jobs:
 
       - name: Build report function (packaged by Terraform)
         run: |
-          (cd backend && npm ci)
           (cd functions/report-processor && npm ci && npm run build)
 
       - name: Install Terraform
@@ -53,17 +49,32 @@ jobs:
           curl -sSfL -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
           sudo unzip -oq /tmp/terraform.zip terraform -d /usr/local/bin
 
-      - name: AWS credentials (read-only plan role, OIDC)
-        uses: aws-actions/configure-aws-credentials@v5
-        with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/baas-auditor-github-plan
-          aws-region: ${{ env.AWS_REGION }}
-
       - name: Google Cloud credentials (viewer plan account, OIDC)
+        id: google-auth
         uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: github-plan@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          token_format: id_token
+          id_token_audience: baas-auditor-github-plan
+
+      - name: Save Google ID token for AWS STS
+        env:
+          AWS_WEB_IDENTITY_TOKEN: ${{ steps.google-auth.outputs.id_token }}
+        run: |
+          umask 077
+          printf '%s' "$AWS_WEB_IDENTITY_TOKEN" > "$RUNNER_TEMP/aws-identity-token"
+
+      - name: AWS credentials (read-only plan role)
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/baas-auditor-github-plan
+          aws-region: ${{ env.AWS_REGION }}
+          web-identity-token-file: ${{ runner.temp }}/aws-identity-token
+
+      - name: Remove AWS identity token
+        if: always()
+        run: rm -f "$RUNNER_TEMP/aws-identity-token"
 
       - name: Plan AWS
         working-directory: infra/aws
@@ -71,15 +82,13 @@ jobs:
           terraform init -backend-config="bucket=${AWS_STATE_BUCKET}"
           terraform validate
           terraform plan -lock-timeout=5m -no-color \
-            -var "gcp_state_bucket=${GCP_STATE_BUCKET}" \
             -var "ga_measurement_id=${{ vars.GA_MEASUREMENT_ID }}" | tee plan.txt
 
-      - name: Plan Entra ID
+      - name: Validate Entra ID configuration
         working-directory: infra/entra
         run: |
-          terraform init -backend-config="bucket=${AWS_STATE_BUCKET}"
+          terraform init -backend=false
           terraform validate
-          terraform plan -lock-timeout=5m -no-color -var "aws_state_bucket=${AWS_STATE_BUCKET}" | tee plan.txt
 
       - name: Plan Google Cloud
         working-directory: infra/gcp
@@ -89,12 +98,12 @@ jobs:
           terraform plan -lock-timeout=5m -no-color \
             -var "project_id=${{ vars.GCP_PROJECT_ID }}" \
             -var "aws_state_bucket=${AWS_STATE_BUCKET}" \
-            -var "image=${GCP_REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/baas-auditor/scan-api:${{ github.event.pull_request.head.sha }}" | tee plan.txt
+            -var "image=${GCP_REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/baas-auditor/study-planner-api:${{ github.event.pull_request.head.sha }}" | tee plan.txt
 
       - name: Plan summary
         if: always()
         run: |
-          for stack in aws entra gcp; do
+          for stack in aws gcp; do
             if [ -f "infra/$stack/plan.txt" ]; then
               echo "### $stack" >> "$GITHUB_STEP_SUMMARY"
               grep -E '^(Plan:|No changes)' "infra/$stack/plan.txt" >> "$GITHUB_STEP_SUMMARY" || true

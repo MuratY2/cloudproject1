@@ -16,6 +16,7 @@ locals {
     "iamcredentials.googleapis.com",
     "run.googleapis.com",
     "serviceusage.googleapis.com",
+    "storage.googleapis.com",
     "sts.googleapis.com",
   ]
 }
@@ -96,35 +97,71 @@ resource "google_service_account_iam_member" "deploy_wif" {
   member             = "principal://iam.googleapis.com/${local.pool}/subject/repo:${var.github_repository}:ref:refs/heads/main"
 }
 
-resource "google_project_iam_member" "plan" {
-  for_each = toset(["roles/viewer", "roles/iam.securityReviewer"])
-  project  = var.project_id
-  role     = each.value
-  member   = google_service_account.github_plan.member
-}
-
 resource "google_storage_bucket_iam_member" "plan_state" {
   bucket = google_storage_bucket.state.name
-  role   = "roles/storage.objectUser"
+  role   = "roles/storage.objectViewer"
   member = google_service_account.github_plan.member
 }
 
-resource "google_project_iam_member" "deploy" {
-  for_each = toset([
-    "roles/editor",
-    "roles/run.admin",
-    "roles/resourcemanager.projectIamAdmin",
-    "roles/artifactregistry.writer",
-  ])
-  project = var.project_id
-  role    = each.value
-  member  = google_service_account.github_deploy.member
+resource "google_storage_bucket_iam_member" "plan_lock" {
+  bucket = google_storage_bucket.state.name
+  role   = "roles/storage.objectUser"
+  member = google_service_account.github_plan.member
+
+  condition {
+    title      = "terraform_lock_files"
+    expression = "resource.name.endsWith('.tflock')"
+  }
 }
 
 resource "google_storage_bucket_iam_member" "deploy_state" {
   bucket = google_storage_bucket.state.name
   role   = "roles/storage.objectAdmin"
   member = google_service_account.github_deploy.member
+}
+
+resource "google_project_iam_member" "plan_run" {
+  project = var.project_id
+  role    = "roles/run.viewer"
+  member  = google_service_account.github_plan.member
+}
+
+resource "google_project_iam_member" "deploy_run" {
+  project = var.project_id
+  role    = "roles/run.admin"
+  member  = google_service_account.github_deploy.member
+}
+
+resource "google_project_iam_custom_role" "firestore_plan" {
+  project     = var.project_id
+  role_id     = "homeworkFirestorePlan"
+  title       = "Homework Firestore plan"
+  permissions = ["datastore.databases.getMetadata"]
+}
+
+resource "google_project_iam_custom_role" "firestore_deploy" {
+  project = var.project_id
+  role_id = "homeworkFirestoreDeploy"
+  title   = "Homework Firestore deployment"
+  permissions = [
+    "datastore.databases.create",
+    "datastore.databases.delete",
+    "datastore.databases.getMetadata",
+    "datastore.databases.update",
+    "datastore.operations.get",
+  ]
+}
+
+resource "google_project_iam_member" "plan_firestore" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.firestore_plan.name
+  member  = google_service_account.github_plan.member
+}
+
+resource "google_project_iam_member" "deploy_firestore" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.firestore_deploy.name
+  member  = google_service_account.github_deploy.member
 }
 
 # ---------- Container registry ----------
@@ -151,12 +188,26 @@ resource "google_artifact_registry_repository" "images" {
   }
 }
 
+resource "google_artifact_registry_repository_iam_member" "deploy_images" {
+  project    = var.project_id
+  location   = google_artifact_registry_repository.images.location
+  repository = google_artifact_registry_repository.images.repository_id
+  role       = "roles/artifactregistry.writer"
+  member     = google_service_account.github_deploy.member
+}
+
 # ---------- API runtime identity ----------
 # Created here (not in the app stack) because the AWS stack trusts its unique ID
 # before the Cloud Run service exists.
 resource "google_service_account" "api_runtime" {
   account_id   = "scan-api"
   display_name = "Scan API (Cloud Run runtime)"
+}
+
+resource "google_project_iam_member" "runtime_firestore" {
+  project = var.project_id
+  role    = "roles/datastore.user"
+  member  = google_service_account.api_runtime.member
 }
 
 resource "google_service_account_iam_member" "deploy_acts_as_runtime" {
@@ -174,8 +225,8 @@ resource "google_billing_budget" "monthly" {
   }
   amount {
     specified_amount {
-      currency_code = "USD"
-      units         = tostring(var.monthly_budget_usd)
+      currency_code = var.budget_currency_code
+      units         = tostring(var.monthly_budget_amount)
     }
   }
   threshold_rules {
@@ -188,5 +239,5 @@ resource "google_billing_budget" "monthly" {
     threshold_percent = 1.0
     spend_basis       = "FORECASTED_SPEND"
   }
-  depends_on = [google_project_service.apis]
+  depends_on = [google_project_service.apis["billingbudgets.googleapis.com"]]
 }

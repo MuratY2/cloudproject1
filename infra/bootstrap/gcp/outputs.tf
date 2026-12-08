@@ -18,6 +18,13 @@ output "github_deploy_service_account" {
   value = google_service_account.github_deploy.email
 }
 
+output "github_service_account_ids" {
+  value = {
+    plan   = google_service_account.github_plan.unique_id
+    deploy = google_service_account.github_deploy.unique_id
+  }
+}
+
 output "artifact_registry" {
   value = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.images.repository_id}"
 }

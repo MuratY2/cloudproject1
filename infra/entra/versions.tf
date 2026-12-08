@@ -13,7 +13,7 @@ terraform {
   # Stored next to the AWS state; bucket is passed with -backend-config.
   backend "s3" {
     key          = "app/entra.tfstate"
-    region       = "eu-central-1"
+    region       = "eu-north-1"
     use_lockfile = true
   }
 }

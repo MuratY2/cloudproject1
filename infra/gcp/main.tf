@@ -11,7 +11,7 @@ data "terraform_remote_state" "aws" {
   config = {
     bucket = var.aws_state_bucket
     key    = "app/aws.tfstate"
-    region = "eu-central-1"
+    region = "eu-north-1"
   }
 }
 
@@ -20,7 +20,7 @@ data "terraform_remote_state" "entra" {
   config = {
     bucket = var.aws_state_bucket
     key    = "app/entra.tfstate"
-    region = "eu-central-1"
+    region = "eu-north-1"
   }
 }
 
@@ -30,7 +30,7 @@ locals {
   entra      = data.terraform_remote_state.entra.outputs
 }
 
-# ---------- Database: scan history ----------
+# ---------- Database: study tasks ----------
 resource "google_firestore_database" "default" {
   name                    = "(default)"
   location_id             = var.region
@@ -39,13 +39,7 @@ resource "google_firestore_database" "default" {
   delete_protection_state = "DELETE_PROTECTION_DISABLED"
 }
 
-resource "google_project_iam_member" "runtime_firestore" {
-  project = var.project_id
-  role    = "roles/datastore.user"
-  member  = "serviceAccount:${local.runtime_sa}"
-}
-
-# ---------- Backend: scan API ----------
+# ---------- Backend: planner API ----------
 resource "google_cloud_run_v2_service" "api" {
   name                = "scan-api"
   location            = var.region
@@ -54,10 +48,10 @@ resource "google_cloud_run_v2_service" "api" {
 
   template {
     service_account                  = local.runtime_sa
-    timeout                          = "300s"
-    max_instance_request_concurrency = 4
+    timeout                          = "60s"
+    max_instance_request_concurrency = 16
 
-    # Scan state lives in memory, so exactly one instance may serve requests.
+    # Limit the coursework deployment to one instance.
     scaling {
       min_instance_count = 0
       max_instance_count = 1
@@ -71,7 +65,7 @@ resource "google_cloud_run_v2_service" "api" {
       resources {
         limits = {
           cpu    = "1"
-          memory = "1Gi"
+          memory = "512Mi"
         }
         cpu_idle          = true
         startup_cpu_boost = true
@@ -112,7 +106,7 @@ resource "google_cloud_run_v2_service" "api" {
     }
   }
 
-  depends_on = [google_project_iam_member.runtime_firestore, google_firestore_database.default]
+  depends_on = [google_firestore_database.default]
 }
 
 # The browser calls the API directly; every /api route requires a valid Entra token.

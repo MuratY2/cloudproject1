@@ -1,44 +1,45 @@
 import { Firestore } from '@google-cloud/firestore';
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { fromWebToken } from '@aws-sdk/credential-providers';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { AuditReport } from '../domain/finding.js';
-import type { AuthUser } from './auth.js';
-import { processedKeys, SCAN_ID, scanRecord, type ProcessedSummary, type ReportLink, type ScanRecord, type ScanStore, type StoredScan } from './store.js';
+import type { StudyReport, StudyTask } from './study-report.js';
+import type { AnalyticsSession, ExportResult, PlannerStore } from './store.js';
 
-export interface CloudStoreConfig {
-  /** Private S3 bucket that receives full reports. */
-  readonly bucket: string;
-  readonly region: string;
-  /** IAM role assumed with this service's Google-signed identity token (no stored AWS keys). */
-  readonly roleArn: string;
-  /** Audience requested for the Google identity token; must match the role's trust policy. */
-  readonly audience: string;
+interface CloudStoreConfig {
+  bucket: string;
+  region: string;
+  roleArn: string;
+  audience: string;
 }
-
-const METADATA_IDENTITY = 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity';
-const HISTORY_LIMIT = 20;
-const LINK_SECONDS = 300;
 
 async function googleIdentityToken(audience: string): Promise<string> {
-  const url = `${METADATA_IDENTITY}?audience=${encodeURIComponent(audience)}&format=full`;
-  const res = await fetch(url, { headers: { 'Metadata-Flavor': 'Google' }, signal: AbortSignal.timeout(5_000) });
-  if (!res.ok) throw new Error(`Metadata server returned HTTP ${res.status} for the identity token.`);
-  return (await res.text()).trim();
+  const url = new URL('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity');
+  url.searchParams.set('audience', audience);
+  url.searchParams.set('format', 'full');
+  const response = await fetch(url, {
+    headers: { 'Metadata-Flavor': 'Google' },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) throw new Error(`Google identity request returned HTTP ${response.status}.`);
+  return (await response.text()).trim();
 }
 
-/** Firestore for scan history, S3 (reached through GCP→AWS identity federation) for report objects. */
-export class CloudScanStore implements ScanStore {
-  private readonly db = new Firestore({ ignoreUndefinedProperties: true });
+function missingObject(error: unknown): boolean {
+  return (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata?.httpStatusCode === 404;
+}
+
+export class CloudPlannerStore implements PlannerStore {
+  private readonly db = new Firestore();
   private readonly s3: S3Client;
 
   constructor(private readonly config: CloudStoreConfig) {
-    for (const [name, value] of Object.entries(config)) if (!value) throw new Error(`Cloud store setting ${name} is missing.`);
+    for (const [name, value] of Object.entries(config)) {
+      if (!value) throw new Error(`Cloud store setting ${name} is missing.`);
+    }
     this.s3 = new S3Client({
       region: config.region,
       credentials: async () => fromWebToken({
         roleArn: config.roleArn,
-        roleSessionName: 'scan-api',
+        roleSessionName: 'study-planner',
         webIdentityToken: await googleIdentityToken(config.audience),
         durationSeconds: 3600,
         clientConfig: { region: config.region },
@@ -46,54 +47,53 @@ export class CloudScanStore implements ScanStore {
     });
   }
 
-  private scans(user: AuthUser) { return this.db.collection('users').doc(user.id).collection('scans'); }
+  private tasks(user: string) {
+    return this.db.collection('users').doc(user).collection('tasks');
+  }
 
-  async save(user: AuthUser, scanId: string, report: AuditReport, meta: { gaClientId?: string }): Promise<ScanRecord> {
-    const record = scanRecord(user, scanId, report);
+  async list(user: string): Promise<StudyTask[]> {
+    const snapshot = await this.tasks(user).orderBy('createdAt', 'asc').get();
+    return snapshot.docs.map(doc => doc.data() as StudyTask);
+  }
+
+  async add(user: string, task: StudyTask): Promise<void> {
+    await this.tasks(user).doc(task.id).create(task);
+  }
+
+  async complete(user: string, id: string, completed: boolean): Promise<boolean> {
+    try {
+      await this.tasks(user).doc(id).update({ completed });
+      return true;
+    } catch (error) {
+      if ((error as { code?: number } | null)?.code === 5) return false;
+      throw error;
+    }
+  }
+
+  async export(user: string, id: string, report: StudyReport, analytics?: AnalyticsSession): Promise<void> {
     await this.s3.send(new PutObjectCommand({
       Bucket: this.config.bucket,
-      Key: record.reportKey,
+      Key: `reports/${user}/${id}.json`,
       Body: JSON.stringify(report),
       ContentType: 'application/json',
-      Metadata: { 'user-id': user.id, 'scan-id': scanId, ...(meta.gaClientId ? { 'ga-client-id': meta.gaClientId } : {}) },
+      ...(analytics ? { Metadata: { 'ga-client-id': analytics.clientId, 'ga-session-id': analytics.sessionId } } : {}),
     }));
-    await this.scans(user).doc(scanId).set(record);
-    return record;
   }
 
-  async list(user: AuthUser): Promise<StoredScan[]> {
-    const snapshot = await this.scans(user).orderBy('createdAt', 'desc').limit(HISTORY_LIMIT).get();
-    const records = snapshot.docs.map(doc => doc.data() as ScanRecord);
-    return Promise.all(records.map(async record => ({ ...record, processed: await this.summary(user, record.id) })));
-  }
-
-  async reportLink(user: AuthUser, scanId: string): Promise<ReportLink | null> {
-    if (!SCAN_ID.test(scanId)) return null;
-    const doc = await this.scans(user).doc(scanId).get();
-    if (!doc.exists) return null;
-    const record = doc.data() as ScanRecord;
-    const html = processedKeys(user.id, scanId).html;
-    const processed = await this.exists(html);
-    const command = new GetObjectCommand(processed
-      ? { Bucket: this.config.bucket, Key: html, ResponseContentType: 'text/html; charset=utf-8' }
-      : { Bucket: this.config.bucket, Key: record.reportKey, ResponseContentType: 'application/json' });
-    return { url: await getSignedUrl(this.s3, command, { expiresIn: LINK_SECONDS }), format: processed ? 'html' : 'json' };
-  }
-
-  private async exists(key: string): Promise<boolean> {
-    try { await this.s3.send(new HeadObjectCommand({ Bucket: this.config.bucket, Key: key })); return true; }
-    catch (error) { if (isMissing(error)) return false; throw error; }
-  }
-
-  private async summary(user: AuthUser, scanId: string): Promise<ProcessedSummary | null> {
+  async report(user: string, id: string): Promise<ExportResult | null> {
+    const Bucket = this.config.bucket;
     try {
-      const res = await this.s3.send(new GetObjectCommand({ Bucket: this.config.bucket, Key: processedKeys(user.id, scanId).summary }));
-      return JSON.parse(await res.Body!.transformToString()) as ProcessedSummary;
-    } catch (error) { if (isMissing(error)) return null; throw error; }
+      const csv = await this.s3.send(new GetObjectCommand({ Bucket, Key: `processed/${user}/${id}.csv` }));
+      return { status: 'ready', csv: await csv.Body!.transformToString() };
+    } catch (error) {
+      if (!missingObject(error)) throw error;
+    }
+    try {
+      await this.s3.send(new HeadObjectCommand({ Bucket, Key: `reports/${user}/${id}.json` }));
+      return { status: 'pending' };
+    } catch (error) {
+      if (missingObject(error)) return null;
+      throw error;
+    }
   }
-}
-
-function isMissing(error: unknown): boolean {
-  const e = error as { name?: string; $metadata?: { httpStatusCode?: number } };
-  return e?.name === 'NoSuchKey' || e?.name === 'NotFound' || e?.$metadata?.httpStatusCode === 404;
 }

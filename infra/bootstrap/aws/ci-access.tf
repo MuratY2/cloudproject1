@@ -69,7 +69,7 @@ data "aws_iam_policy_document" "ci_plan" {
   }
   statement {
     sid       = "ReadAnalyticsSecretMetadata"
-    actions   = ["secretsmanager:DescribeSecret", "secretsmanager:ListSecretVersionIds"]
+    actions   = ["secretsmanager:DescribeSecret", "secretsmanager:GetResourcePolicy", "secretsmanager:ListSecretVersionIds"]
     resources = [local.ga_secret_arn]
   }
 }

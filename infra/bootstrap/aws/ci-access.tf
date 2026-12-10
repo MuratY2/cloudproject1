@@ -58,8 +58,15 @@ data "aws_iam_policy_document" "ci_plan" {
     resources = local.cloudfront_resources
   }
   statement {
-    sid       = "ReadReportFunctionConfiguration"
-    actions   = ["lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:GetPolicy", "lambda:ListTags"]
+    sid = "ReadReportFunctionConfiguration"
+    actions = [
+      "lambda:GetFunction",
+      "lambda:GetFunctionCodeSigningConfig",
+      "lambda:GetFunctionConfiguration",
+      "lambda:GetPolicy",
+      "lambda:ListTags",
+      "lambda:ListVersionsByFunction",
+    ]
     resources = [local.function_arn]
   }
   statement {

@@ -80,7 +80,8 @@ resource "google_service_account" "github_deploy" {
 }
 
 locals {
-  pool = google_iam_workload_identity_pool.github.name
+  pool           = google_iam_workload_identity_pool.github.name
+  github_subject = "repo:${split("/", var.github_repository)[0]}@${var.github_owner_id}/${split("/", var.github_repository)[1]}@${var.github_repository_id}"
 }
 
 # Pull requests and main may impersonate the plan account; only main may deploy.
@@ -88,13 +89,13 @@ resource "google_service_account_iam_member" "plan_wif" {
   for_each           = toset(["pull_request", "ref:refs/heads/main"])
   service_account_id = google_service_account.github_plan.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principal://iam.googleapis.com/${local.pool}/subject/repo:${var.github_repository}:${each.value}"
+  member             = "principal://iam.googleapis.com/${local.pool}/subject/${local.github_subject}:${each.value}"
 }
 
 resource "google_service_account_iam_member" "deploy_wif" {
   service_account_id = google_service_account.github_deploy.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principal://iam.googleapis.com/${local.pool}/subject/repo:${var.github_repository}:ref:refs/heads/main"
+  member             = "principal://iam.googleapis.com/${local.pool}/subject/${local.github_subject}:ref:refs/heads/main"
 }
 
 resource "google_storage_bucket_iam_member" "plan_state" {

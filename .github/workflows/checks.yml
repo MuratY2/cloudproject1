@@ -50,7 +50,11 @@ jobs:
       - name: Terraform formatting
         run: |
           curl -sSfL -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+          echo "${TF_SHA256}  /tmp/terraform.zip" | sha256sum --check --strict -
           sudo unzip -oq /tmp/terraform.zip terraform -d /usr/local/bin
           terraform fmt -check -recursive infra
         env:
           TF_VERSION: 1.16.7
+          # SHA-256 of the linux_amd64 zip, verified against a copy downloaded before the
+          # December 2026 HashiCorp CI incident. Change it only together with TF_VERSION.
+          TF_SHA256: 5454efcf7fc87f0c2113111b9a5c7182f0ca1c6f0f23a1e110a50770a8fe473b

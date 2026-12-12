@@ -26,6 +26,7 @@ async function start(appConfig: AppConfig): Promise<void> {
     const signIn = element<HTMLButtonElement>('sign-in');
     signIn.disabled = false;
     signIn.addEventListener('click', () => {
+      message.textContent = '';
       signIn.disabled = true;
       void auth.signIn?.().catch(error => {
         showError(error);
@@ -38,6 +39,7 @@ async function start(appConfig: AppConfig): Promise<void> {
   const signOut = element<HTMLButtonElement>('sign-out');
   signOut.hidden = !auth.signOut;
   signOut.addEventListener('click', () => void auth.signOut?.().catch(showError));
+  element('task-toolbar').after(message);
   element('sign-in-panel').hidden = true;
   element('workspace').hidden = false;
 
@@ -56,6 +58,10 @@ async function start(appConfig: AppConfig): Promise<void> {
 
   const form = element<HTMLFormElement>('task-form');
   const add = element<HTMLButtonElement>('add-task');
+  const toggleForm = element<HTMLButtonElement>('toggle-task-form');
+  const taskActionLabel = element('task-action-label');
+  const cancel = element<HTMLButtonElement>('cancel-task');
+  const filter = element<HTMLSelectElement>('task-filter');
   const list = element('task-list');
   const count = element('task-count');
   const empty = element('empty-tasks');
@@ -63,56 +69,99 @@ async function start(appConfig: AppConfig): Promise<void> {
   const checkExport = element<HTMLButtonElement>('check-export');
   const exportStatus = element('export-status');
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
-  const tasks: StudyTask[] = [];
+  const tasks: Array<{ task: StudyTask; row: HTMLLIElement }> = [];
+  let loadState: 'loading' | 'failed' | 'ready' = 'loading';
   let exportId = '';
   let csv: string | undefined;
   let exporting = false;
 
-  function updateCount(): void {
-    count.textContent = tasks.length ? tasks.filter(task => task.completed).length + ' of ' + tasks.length + ' done' : '';
-    empty.hidden = tasks.length > 0;
-    empty.textContent = 'Add your first study task to get started.';
+  function updateView(): void {
+    const view = filter.value;
+    const completed = tasks.filter(({ task }) => task.completed).length;
+    const summary = view === 'done' ? completed + ' completed'
+      : view === 'open' ? (tasks.length - completed) + ' to do'
+        : completed + ' of ' + tasks.length + ' completed';
+    count.textContent = tasks.length ? summary : '';
+    for (const { task, row } of tasks) {
+      const hide = view !== 'all' && task.completed !== (view === 'done');
+      if (hide && row.contains(document.activeElement)) filter.focus();
+      row.hidden = hide;
+    }
+    empty.hidden = tasks.some(({ row }) => !row.hidden);
+    if (loadState === 'ready') {
+      empty.textContent = view === 'open' ? 'Nothing to do.' : view === 'done' ? 'No completed tasks.' : 'No tasks yet.';
+    }
     exportButton.disabled = !tasks.length || exporting;
   }
+
+  function setFormOpen(open: boolean): void {
+    form.hidden = !open;
+    taskActionLabel.textContent = open ? 'Close form' : 'Add task';
+    toggleForm.setAttribute('aria-expanded', String(open));
+    if (open) form.querySelector('input')?.focus();
+    else toggleForm.focus();
+  }
+
+  filter.addEventListener('change', updateView);
+  toggleForm.addEventListener('click', () => setFormOpen(form.hidden));
+  cancel.addEventListener('click', () => {
+    form.reset();
+    setFormOpen(false);
+  });
+  form.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !add.disabled) {
+      event.preventDefault();
+      cancel.click();
+    }
+  });
 
   function appendTask(task: StudyTask): void {
     const item = document.createElement('li');
     const label = document.createElement('label');
+    label.className = 'task-row';
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.checked = task.completed;
     const details = document.createElement('span');
-    const title = document.createElement('span');
-    title.className = 'task-name';
-    title.textContent = task.title;
-    details.append(title);
-
-    const date = task.dueDate ? 'Due ' + dateFormat.format(new Date(task.dueDate)) : '';
-    if (task.subject || date) {
-      const metadata = document.createElement('span');
-      metadata.className = 'task-details';
-      metadata.textContent = [task.subject, date].filter(Boolean).join(' · ');
-      details.append(metadata);
+    const name = document.createElement('span');
+    name.className = 'task-name';
+    name.textContent = task.title;
+    details.append(name);
+    if (task.subject) {
+      const subject = document.createElement('span');
+      subject.className = 'task-subject';
+      subject.textContent = task.subject;
+      details.append(subject);
+    }
+    label.append(box, details);
+    if (task.dueDate) {
+      const date = document.createElement('time');
+      date.className = 'task-date';
+      date.dateTime = task.dueDate;
+      date.textContent = dateFormat.format(new Date(task.dueDate));
+      label.append(date);
     }
 
     box.addEventListener('change', async () => {
       message.textContent = '';
+      const hadFocus = document.activeElement === box;
       box.disabled = true;
       try {
         const result = await api<{ completed: boolean }>('tasks/' + task.id, 'PATCH', { completed: box.checked });
         task.completed = result.completed;
         if (task.completed) recordEvent('task_completed');
-        updateCount();
+        updateView();
       } catch (error) {
         box.checked = task.completed;
         showError(error);
       } finally {
         box.disabled = false;
+        if (hadFocus && document.activeElement === document.body) (item.hidden ? filter : box).focus();
       }
     });
-    label.append(box, details);
     item.append(label);
     list.append(item);
+    tasks.push({ task, row: item });
   }
 
   type Export = { status: 'pending' } | { status: 'ready'; csv: string };
@@ -134,26 +183,32 @@ async function start(appConfig: AppConfig): Promise<void> {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     add.disabled = true;
+    cancel.disabled = true;
+    toggleForm.disabled = true;
     message.textContent = '';
     try {
       const body = Object.fromEntries(new FormData(form));
       const { task } = await api<{ task: StudyTask }>('tasks', 'POST', body);
-      tasks.push(task);
       appendTask(task);
-      updateCount();
+      loadState = 'ready';
+      if (filter.value === 'done') filter.value = 'open';
+      updateView();
       form.reset();
-      form.querySelector('input')?.focus();
       recordEvent('task_created');
     } catch (error) {
       showError(error);
+      return;
     } finally {
       add.disabled = false;
+      cancel.disabled = false;
+      toggleForm.disabled = false;
     }
+    setFormOpen(false);
   });
 
   exportButton.addEventListener('click', async () => {
     exporting = true;
-    updateCount();
+    updateView();
     exportId = '';
     csv = undefined;
     checkExport.hidden = true;
@@ -169,7 +224,7 @@ async function start(appConfig: AppConfig): Promise<void> {
     } finally {
       checkExport.hidden = !exportId;
       exporting = false;
-      updateCount();
+      updateView();
     }
   });
 
@@ -185,7 +240,7 @@ async function start(appConfig: AppConfig): Promise<void> {
     }
     checkExport.disabled = true;
     exporting = true;
-    updateCount();
+    updateView();
     try {
       await waitForExport(1);
     } catch (error) {
@@ -193,17 +248,18 @@ async function start(appConfig: AppConfig): Promise<void> {
     } finally {
       checkExport.disabled = false;
       exporting = false;
-      updateCount();
+      updateView();
     }
   });
 
   add.disabled = true;
   try {
     const result = await api<{ tasks: StudyTask[] }>('tasks');
-    tasks.push(...result.tasks);
-    tasks.forEach(appendTask);
-    updateCount();
+    result.tasks.forEach(appendTask);
+    loadState = 'ready';
+    updateView();
   } catch (error) {
+    loadState = 'failed';
     empty.textContent = 'Your tasks could not be loaded. Reload to try again.';
     throw error;
   } finally {

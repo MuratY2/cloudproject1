@@ -3,67 +3,84 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Organize study tasks, track deadlines, and export your plan.">
+  <meta name="description" content="Manage study tasks and export your plan as a CSV.">
   <title>Study Planner</title>
+  <link rel="preload" href="/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/app.css">
   <script defer src="/config.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
-  <header class="bar">
-    <div class="shell bar-inner">
-      <a class="brand" href="/">Study Planner</a>
+  <div class="app-frame">
+    <header class="masthead">
       <div class="account">
         <span id="account-name"></span>
-        <button class="secondary" id="sign-out" type="button" hidden>Sign out</button>
+        <button class="text-button" id="sign-out" type="button" hidden>Sign out <span class="arrow" aria-hidden="true"></span></button>
       </div>
-    </div>
-  </header>
-  <main class="shell">
-    <section class="intro">
-      <h1>Study planner</h1>
-      <p>Organize assignments and revision in one place.</p>
-    </section>
-    <section id="sign-in-panel" class="card sign-in-panel" aria-labelledby="sign-in-title">
-      <h2 id="sign-in-title">Open your planner</h2>
-      <p>Sign in with your Microsoft account to access your tasks.</p>
-      <button type="button" id="sign-in" disabled>Sign in with Microsoft</button>
-    </section>
-    <p id="message" class="message" role="status" aria-live="polite"></p>
-    <div id="workspace" class="workspace" hidden>
-      <div class="sidebar">
-        <section class="card" aria-labelledby="new-task-title">
-          <h2 id="new-task-title">Add a task</h2>
-          <form id="task-form">
-            <label>Task <input name="title" required maxlength="120" placeholder="Review lecture notes"></label>
-            <label>Subject <span class="optional">optional</span>
-              <input name="subject" maxlength="60" placeholder="Cloud Computing">
-            </label>
-            <label>Due date <span class="optional">optional</span> <input name="dueDate" type="date"></label>
-            <button type="submit" id="add-task">Add task</button>
+      <h1><span>Study</span> <span>Planner</span></h1>
+    </header>
+
+    <main>
+      <div id="sign-in-panel">
+        <button class="strip-button sign-in-button" type="button" id="sign-in" disabled>
+          <span class="microsoft-mark" aria-hidden="true"></span>
+          <span>Sign in with Microsoft</span>
+          <span class="arrow" aria-hidden="true"></span>
+        </button>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+      </div>
+
+      <div id="workspace" class="workspace" hidden>
+        <section class="task-panel" aria-labelledby="task-title">
+          <div id="task-toolbar" class="task-toolbar">
+            <div>
+              <h2 id="task-title">Tasks</h2>
+              <p id="task-count" class="status" aria-live="polite"></p>
+            </div>
+            <button class="add-button" type="button" id="toggle-task-form" aria-controls="task-form" aria-expanded="false"><span id="task-action-label">Add task</span> <span class="plus" aria-hidden="true">+</span></button>
+          </div>
+
+          <form id="task-form" hidden>
+            <label>Task <input name="title" required maxlength="120"></label>
+            <div class="task-fields">
+              <label>Subject <span class="optional">optional</span>
+                <input name="subject" maxlength="60">
+              </label>
+              <label>Due date <span class="optional">optional</span>
+                <input name="dueDate" type="date">
+              </label>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="text-button" id="cancel-task">Cancel</button>
+              <button type="submit" id="add-task">Save task</button>
+            </div>
           </form>
-        </section>
-        <section class="card" aria-labelledby="export-title">
-          <h2 id="export-title">Export your plan</h2>
-          <p>Download a CSV with your tasks, due dates, and completion status.</p>
-          <button type="button" class="secondary" id="export-plan" disabled>Export as CSV</button>
-          <button type="button" class="secondary" id="check-export" hidden>Check export</button>
-          <p id="export-status" class="status" role="status" aria-live="polite"></p>
+
+          <div class="list-tools">
+            <label class="task-filter">
+              <span>Filter</span>
+              <select id="task-filter" aria-controls="task-list">
+                <option value="all">All tasks</option>
+                <option value="open">To do</option>
+                <option value="done">Completed</option>
+              </select>
+            </label>
+            <button type="button" class="text-button" id="export-plan" disabled>Export CSV <span class="arrow" aria-hidden="true"></span></button>
+          </div>
+          <div class="export-result">
+            <p id="export-status" class="status" role="status" aria-live="polite"></p>
+            <button type="button" class="text-button" id="check-export" hidden>Check export</button>
+          </div>
+          <div class="list-heading" aria-hidden="true"><span>Task</span><span>Due date</span></div>
+          <p id="empty-tasks" class="empty">Loading tasks…</p>
+          <ul id="task-list" class="tasks"></ul>
         </section>
       </div>
-      <section class="card task-card" aria-labelledby="task-title">
-        <div class="task-heading">
-          <h2 id="task-title">Your tasks</h2>
-          <span id="task-count" class="status"></span>
-        </div>
-        <p id="empty-tasks" class="empty">Loading your tasks…</p>
-        <ul id="task-list" class="tasks"></ul>
-      </section>
-    </div>
+    </main>
+
     <footer id="analytics-controls" hidden>
       <label><input type="checkbox" id="analytics-choice"> Share usage analytics with Google Analytics</label>
-      <p>Analytics records actions like adding a task or exporting a plan. Task details and Microsoft account information stay out of these events.</p>
     </footer>
-  </main>
+  </div>
 </body>
 </html>

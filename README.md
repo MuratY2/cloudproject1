@@ -120,7 +120,15 @@ The API and export processor tests use `npm test` from their package directories
 
 The API scales to zero and is limited to one instance. The bootstrap stacks provision a USD 5 AWS budget and a TRY 250 Google Cloud budget with email alerts.
 
-Actual cost: _screenshot added after recording._
+### Actual cost (December 1–13, 2026)
+
+Google Cloud: ₺8.17 of usage, fully covered by free-trial credits, so the total cost is ₺0.00.
+
+![Google Cloud billing overview: ₺8.17 cost minus ₺8.17 credits, total ₺0.00](docs/cost-google-cloud.png)
+
+AWS: no charges; the account is on the Free plan.
+
+![AWS Cost Explorer showing $0.00](docs/cost-aws.png)
 
 ## Demo
 
